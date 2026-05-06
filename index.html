@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ប្រព័ន្ធគ្រប់គ្រងវត្តមានបុគ្គលិក</title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        * { box-sizing: border-box; font-family: 'Khmer OS Battambang', sans-serif; }
+        body { background: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .container { background: #fff; padding: 30px; border-radius: 15px; box-shadow: 0 8px 20px rgba(0,0,0,0.1); width: 100%; max-width: 400px; text-align: center; }
+        .header h2 { color: #1a73e8; margin-bottom: 5px; }
+        .time-display { background: #f8f9fa; padding: 10px; border-radius: 10px; margin-bottom: 20px; font-size: 0.9em; color: #555; }
+        .input-box { margin-bottom: 20px; text-align: left; }
+        label { display: block; margin-bottom: 8px; color: #333; font-weight: bold; }
+        input[type="email"] { width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 8px; transition: 0.3s; }
+        input:focus { border-color: #1a73e8; outline: none; }
+        .btn-check { width: 100%; padding: 12px; background: #1a73e8; color: #fff; border: none; border-radius: 8px; cursor: pointer; margin-top: 10px; }
+        .action-group { display: flex; gap: 10px; margin-top: 20px; }
+        .btn-act { flex: 1; padding: 15px; border: none; border-radius: 10px; color: #fff; font-weight: bold; cursor: pointer; opacity: 0.5; pointer-events: none; transition: 0.3s; }
+        .btn-in { background: #28a745; }
+        .btn-out { background: #dc3545; }
+        .active { opacity: 1; pointer-events: auto; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h2>🏠 ចុះវត្តមាន</h2>
+    </div>
+    
+    <div class="time-display">
+        📅 <span id="date"></span> | ⏰ <span id="clock"></span>
+    </div>
+
+    <div class="input-box">
+        <label>សូមវាយ Email របស់អ្នក៖</label>
+        <input type="email" id="email" placeholder="example@gmail.com">
+        <button class="btn-check" onclick="checkStaff()">ស្វែងរកទិន្នន័យ</button>
+    </div>
+
+    <div class="action-group">
+        <button id="btnIn" class="btn-act btn-in" onclick="processAttendance('Check In')">Check In</button>
+        <button id="btnOut" class="btn-act btn-out" onclick="processAttendance('Check Out')">Check Out</button>
+
+    </div>
+    <div id="logList"></div>
+</div>
+
+<script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzX5hKP_S-ySDyT3ycPFa17SdzWkyTrboWdTgpr6FI9xpeTtG_tSorn6Uim9xUVFhA/exec";
+
+    function updateClock() {
+        const now = new Date();
+        document.getElementById('date').innerText = now.toLocaleDateString('km-KH');
+        document.getElementById('clock').innerText = now.toLocaleTimeString('km-KH');
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    async function checkStaff() {
+        const email = document.getElementById('email').value.trim();
+        if (!email) return Swal.fire('បញ្ជាក់', 'សូមបញ្ចូល Email', 'warning');
+
+        Swal.fire({ title: 'កំពុងពិនិត្យ...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+        try {
+            const params = new URLSearchParams({ action: "checkEmail", email: email });
+            const response = await fetch(`${SCRIPT_URL}?${params.toString()}`);
+            const result = await response.text();
+            
+            Swal.close();
+            if (result.trim() === "exists") {
+                document.getElementById('btnIn').classList.add('active');
+                document.getElementById('btnOut').classList.add('active');
+                Swal.fire('ជោគជ័យ', 'រកឃើញឈ្មោះបុគ្គលិក!', 'success');
+                updateLogs(email); // ហៅមកបង្ហាញបញ្ជីវត្តមានភ្លាមនៅពេលរកឃើញ Email
+            } else {
+                document.getElementById('btnIn').classList.remove('active');
+                document.getElementById('btnOut').classList.remove('active');
+                Swal.fire('រកមិនឃើញ', 'Email នេះមិនមានក្នុងបញ្ជីទេ', 'error');
+            }
+        } catch (e) {
+            Swal.fire('Error', 'មិនអាចភ្ជាប់ទៅកាន់ Server', 'error');
+        }
+    }
+
+    async function processAttendance(type) {
+        const email = document.getElementById('email').value.trim();
+        Swal.fire({ title: 'កំពុងរក្សាទុក...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+        try {
+            await fetch(SCRIPT_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({ 'action': 'attendance', 'email': email, 'type': type })
+            });
+
+            Swal.fire('ជោគជ័យ', 'វត្តមាន ' + type + ' ត្រូវបានកត់ត្រា!', 'success');
+            
+            // បន្ទាប់ពីកត់ត្រារួច ហៅ function updateLogs ដើម្បីបង្ហាញទិន្នន័យថ្មី
+            setTimeout(() => updateLogs(email), 2000); 
+            
+        } catch (e) {
+            Swal.fire('Error', 'ការរក្សាទុកបរាជ័យ', 'error');
+        }
+    }
+
+    // បំបែក function នេះមកក្រៅដាច់ដោយឡែក
+    async function updateLogs(email) {
+        try {
+            const res = await fetch(`${SCRIPT_URL}?action=getLogs&email=${email}`);
+            const logs = await res.json();
+            const logContainer = document.getElementById('logList');
+            
+            if (logs.length > 0) {
+                logContainer.innerHTML = "<h4 style='margin-top:20px; color:#1a73e8;'>ប្រវត្តវត្តមានថ្ងៃនេះ៖</h4>" + 
+                    logs.map(text => `<div style='padding:8px; border-bottom:1px solid #eee; font-size:0.85em;'>${text}</div>`).join('');
+            }
+        } catch (e) {
+            console.log("មិនទាន់មានប្រវត្តិវត្តមាន");
+        }
+    }
+</script>
+
+</body>
+</html>
